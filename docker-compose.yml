@@ -1,0 +1,78 @@
+services:
+  rails:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./log:/app/log
+    environment:
+      - RAILS_ENV=development
+    depends_on:
+      - postgres
+    networks:
+      - logging-network
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: sample_project_development
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - logging-network
+
+  fluent-bit:
+    image: fluent/fluent-bit:2.2
+    volumes:
+      - ./log:/var/log/rails:ro
+      - ./fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - ./parsers.conf:/fluent-bit/etc/parsers.conf:ro
+    depends_on:
+      - elasticsearch
+    networks:
+      - logging-network
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    environment:
+      - discovery.type=single-node
+      # - xpack.security.enabled=true
+      - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=true
+      - xpack.security.authc.api_key.enabled=true
+      - ELASTIC_PASSWORD=changeme
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g -XX:+UseG1GC"
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+        reservations:
+          memory: 1g
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - logging-network
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_SERVICEACCOUNTTOKEN=AAEAAWVsYXN0aWMva2liYW5hL2tpYmFuYS10b2tlbjppcjRLTlBMTFRyLXdzMmE0azlIb2xR
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+    networks:
+      - logging-network
+
+volumes:
+  postgres_data:
+  elasticsearch_data:
+
+networks:
+  logging-network:
+    driver: bridge

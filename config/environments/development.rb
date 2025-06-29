@@ -3,6 +3,23 @@ require "active_support/core_ext/integer/time"
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 
+  # Configure Rails logger for structured logging
+  config.log_level = :info
+  config.log_formatter = proc do |severity, timestamp, progname, msg|
+    {
+      '@timestamp': timestamp.iso8601(3),
+      level: severity,
+      message: msg,
+      progname: progname,
+      environment: Rails.env,
+      host: Socket.gethostname
+    }.to_json + "\n"
+  end
+
+  # Enable additional logging
+  config.logger = ActiveSupport::Logger.new(STDOUT)
+  config.colorize_logging = false  # Disable colors for log parsing
+
   # Make code changes take effect immediately without server restart.
   config.enable_reloading = true
 
